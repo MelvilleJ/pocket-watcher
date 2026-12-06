@@ -233,6 +233,8 @@ export const subscriptions = pgTable("subscriptions", {
   name: text("name").notNull(),
   categoryId: uuid("category_id").references(() => expenseCategories.id, { onDelete: "set null" }),
   categoryName: text("category_name").notNull(),
+  // Default depo charges are generated against, so payments hit the right account without re-tagging each one.
+  depoId: uuid("depo_id").references(() => depos.id, { onDelete: "set null" }),
   billingCycle: billingCycleEnum("billing_cycle").notNull().default("monthly"),
   billedAmount: numeric("billed_amount", { precision: 12, scale: 2 }).notNull(),
   startDate: timestamp("start_date", { withTimezone: true }).notNull(),
@@ -266,6 +268,7 @@ export const debtPayments = pgTable("debt_payments", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   debtId: uuid("debt_id").notNull().references(() => debts.id, { onDelete: "cascade" }),
+  depoId: uuid("depo_id").references(() => depos.id, { onDelete: "set null" }),
   date: timestamp("date", { withTimezone: true }).notNull(),
   description: text("description"),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),

@@ -24,6 +24,7 @@ function chargesFor(sub: Subscription, now: Date) {
     description: sub.name,
     amount: sub.billedAmount,
     paid: date < trackedFrom,
+    depoId: sub.depoId,
     subscriptionId: sub.id,
   }));
 }

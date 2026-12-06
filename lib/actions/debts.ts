@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { eq, and, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { debts, debtPayments } from "@/lib/db/schema";
+import { debts, debtPayments, depos } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/dal";
 import { recordAudit } from "@/lib/audit";
 import { DebtSchema, DebtPaymentSchema, type FormState } from "@/lib/validation/entities";
@@ -98,11 +98,21 @@ export async function createDebtPayment(
     return { error: "Debt not found." };
   }
 
+  if (parsed.data.depoId) {
+    const [depo] = await db
+      .select({ id: depos.id })
+      .from(depos)
+      .where(and(eq(depos.id, parsed.data.depoId), eq(depos.userId, user.id), isNull(depos.deletedAt)))
+      .limit(1);
+    if (!depo) return { error: "Depo not found." };
+  }
+
   const [row] = await db
     .insert(debtPayments)
     .values({
       userId: user.id,
       debtId: parsed.data.debtId,
+      depoId: parsed.data.depoId,
       clientId: randomUUID(),
       date: parseLocalDate(parsed.data.date),
       description: parsed.data.description || null,

@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/dal";
 import { StackedItem, StackedList } from "@/components/stacked-list";
 import { getDebtsWithBalances } from "@/lib/queries/debts";
+import { listDepos } from "@/lib/queries/depos";
 import { deleteDebt, deleteDebtPayment } from "@/lib/actions/debts";
 import { DebtForm } from "@/components/forms/debt-form";
 import { DebtPaymentForm } from "@/components/forms/debt-payment-form";
@@ -19,7 +20,7 @@ function formatCurrency(value: number, currency: string) {
 
 export default async function DebtsPage() {
   const user = await requireUser();
-  const debts = await getDebtsWithBalances(user.id);
+  const [debts, depos] = await Promise.all([getDebtsWithBalances(user.id), listDepos(user.id)]);
 
   const paymentRows = await db
     .select()
@@ -143,7 +144,7 @@ export default async function DebtsPage() {
 
       <section className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-950 p-5">
         <h2 className="mb-3 text-sm font-semibold text-zinc-700 dark:text-zinc-300">Record a payment</h2>
-        <DebtPaymentForm debts={debts.map((d) => ({ id: d.id, name: d.name }))} />
+        <DebtPaymentForm debts={debts.map((d) => ({ id: d.id, name: d.name }))} depos={depos.map((d) => ({ id: d.id, name: d.name }))} />
       </section>
 
       <section className="@container rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-950">

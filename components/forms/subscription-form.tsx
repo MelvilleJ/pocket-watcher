@@ -5,11 +5,17 @@ import { createSubscription } from "@/lib/actions/subscriptions";
 import { BILLING_CYCLE_LABELS } from "@/lib/finance/subscriptions";
 import { CreatableSelect } from "@/components/forms/creatable-select";
 
-export function SubscriptionForm({ categories }: { categories: { id: string; name: string }[] }) {
+export function SubscriptionForm({
+  categories,
+  depos,
+}: {
+  categories: { id: string; name: string }[];
+  depos: { id: string; name: string }[];
+}) {
   const [state, action, pending] = useActionState(createSubscription, undefined);
 
   return (
-    <form action={action} className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+    <form action={action} className="grid grid-cols-2 gap-3 sm:grid-cols-7">
       <input
         name="name"
         placeholder="Subscription name"
@@ -24,6 +30,14 @@ export function SubscriptionForm({ categories }: { categories: { id: string; nam
         required
         className="w-full rounded-md border border-black/15 dark:border-white/15 bg-transparent px-3 py-2 text-sm"
       />
+      <select name="depoId" defaultValue="" className="w-full rounded-md border border-black/15 dark:border-white/15 bg-transparent px-3 py-2 text-sm" aria-label="Depo">
+        <option value="">No depo</option>
+        {depos.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name}
+          </option>
+        ))}
+      </select>
       <select
         name="billingCycle"
         defaultValue="monthly"

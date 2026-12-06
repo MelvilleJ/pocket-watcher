@@ -32,6 +32,7 @@ export const ExpenseSchema = z.object({
 export const SubscriptionSchema = z.object({
   name: z.string().min(1, { error: "Name is required." }),
   categoryName: z.string().min(1, { error: "Category is required." }),
+  depoId: optionalDepoId,
   billingCycle: z.enum([
     "weekly",
     "fortnightly",
@@ -58,6 +59,7 @@ export const DebtSchema = z.object({
 
 export const DebtPaymentSchema = z.object({
   debtId: z.string().min(1),
+  depoId: optionalDepoId,
   date: dateStr,
   description: z.string().optional(),
   amount,

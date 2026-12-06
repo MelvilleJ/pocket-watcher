@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { eq, and, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { subscriptions } from "@/lib/db/schema";
+import { subscriptions, depos } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/dal";
 import { recordAudit } from "@/lib/audit";
 import { SubscriptionSchema, type FormState } from "@/lib/validation/entities";
@@ -23,6 +23,15 @@ export async function createSubscription(
   }
   const category = await resolveExpenseCategory(user.id, parsed.data.categoryName);
 
+  if (parsed.data.depoId) {
+    const [depo] = await db
+      .select({ id: depos.id })
+      .from(depos)
+      .where(and(eq(depos.id, parsed.data.depoId), eq(depos.userId, user.id), isNull(depos.deletedAt)))
+      .limit(1);
+    if (!depo) return { error: "Depo not found." };
+  }
+
   const [row] = await db
     .insert(subscriptions)
     .values({
@@ -31,6 +40,7 @@ export async function createSubscription(
       name: parsed.data.name,
       categoryId: category.id,
       categoryName: category.name,
+      depoId: parsed.data.depoId,
       billingCycle: parsed.data.billingCycle,
       billedAmount: parsed.data.billedAmount.toFixed(2),
       startDate: new Date(parsed.data.startDate),

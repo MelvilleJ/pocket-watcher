@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { StackedItem, StackedList } from "@/components/stacked-list";
 import { listSubscriptions } from "@/lib/queries/entries";
 import { getExpenseCategories } from "@/lib/queries/lists";
+import { listDepos } from "@/lib/queries/depos";
 import { cancelSubscription, deleteSubscription } from "@/lib/actions/subscriptions";
 import { SubscriptionForm } from "@/components/forms/subscription-form";
 import { DeleteButton } from "@/components/delete-button";
@@ -16,9 +17,10 @@ function formatCurrency(value: number, currency: string) {
 
 export default async function SubscriptionsPage() {
   const user = await requireUser();
-  const [rows, categories] = await Promise.all([
+  const [rows, categories, depos] = await Promise.all([
     listSubscriptions(user.id),
     getExpenseCategories(user.id),
+    listDepos(user.id),
   ]);
 
   const activeCount = rows.filter((r) => r.status === "active").length;
@@ -45,7 +47,7 @@ export default async function SubscriptionsPage() {
       <section className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-950 p-5">
         <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Add a subscription</h2>
         <div className="mt-3">
-          <SubscriptionForm categories={categories} />
+          <SubscriptionForm categories={categories} depos={depos.map((d) => ({ id: d.id, name: d.name }))} />
         </div>
       </section>
 

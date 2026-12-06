@@ -3,18 +3,36 @@
 import { useActionState } from "react";
 import { createDebtPayment } from "@/lib/actions/debts";
 
-export function DebtPaymentForm({ debts }: { debts: { id: string; name: string }[] }) {
+const fieldClass =
+  "rounded-md border border-black/15 dark:border-white/15 bg-transparent px-3 py-2 text-sm";
+
+export function DebtPaymentForm({
+  debts,
+  depos,
+}: {
+  debts: { id: string; name: string }[];
+  depos: { id: string; name: string }[];
+}) {
   const [state, action, pending] = useActionState(createDebtPayment, undefined);
 
   return (
-    <form action={action} className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+    <form action={action} className="grid grid-cols-2 gap-3 sm:grid-cols-6">
       <select
         name="debtId"
         required
-        className="rounded-md border border-black/15 dark:border-white/15 bg-transparent px-3 py-2 text-sm"
+        className={fieldClass}
+        aria-label="Debt"
       >
         <option value="">Select debt</option>
         {debts.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name}
+          </option>
+        ))}
+      </select>
+      <select name="depoId" defaultValue="" className={fieldClass} aria-label="Depo">
+        <option value="">No depo</option>
+        {depos.map((d) => (
           <option key={d.id} value={d.id}>
             {d.name}
           </option>
@@ -25,12 +43,12 @@ export function DebtPaymentForm({ debts }: { debts: { id: string; name: string }
         name="date"
         required
         defaultValue={new Date().toISOString().slice(0, 10)}
-        className="rounded-md border border-black/15 dark:border-white/15 bg-transparent px-3 py-2 text-sm"
+        className={fieldClass}
       />
       <input
         name="description"
         placeholder="Description"
-        className="rounded-md border border-black/15 dark:border-white/15 bg-transparent px-3 py-2 text-sm"
+        className={fieldClass}
       />
       <input
         type="number"
@@ -38,7 +56,7 @@ export function DebtPaymentForm({ debts }: { debts: { id: string; name: string }
         name="amount"
         placeholder="Amount"
         required
-        className="rounded-md border border-black/15 dark:border-white/15 bg-transparent px-3 py-2 text-sm"
+        className={fieldClass}
       />
       <button
         disabled={pending}
