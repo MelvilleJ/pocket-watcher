@@ -1311,7 +1311,8 @@ option {
   background: var(--surface-inset);
 }
 
-.dashboard-content .txn-form .txn-mode {
+.dashboard-content .txn-form .txn-mode,
+.dashboard-content .txn-edit .txn-mode {
   min-height: 34px;
   padding: 0 0.95rem;
   border-radius: 0.6rem;
@@ -1321,11 +1322,13 @@ option {
   transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.dashboard-content .txn-form .txn-mode:hover {
+.dashboard-content .txn-form .txn-mode:hover,
+.dashboard-content .txn-edit .txn-mode:hover {
   color: var(--foreground);
 }
 
-.dashboard-content .txn-form .txn-mode.is-active {
+.dashboard-content .txn-form .txn-mode.is-active,
+.dashboard-content .txn-edit .txn-mode.is-active {
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
@@ -1626,26 +1629,124 @@ option {
   gap: 0.15rem;
 }
 
+@media (max-width: 640px) {
+  /* Title + depo on top, description below it, amount top right with actions in a column under it. */
+  .txn-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0.7rem;
+    align-items: start;
+  }
+
+  .txn-row > .txn-type {
+    grid-column: 1;
+    margin-top: 0.1rem;
+  }
+
+  .txn-row > div:nth-of-type(1) {
+    grid-column: 2;
+  }
+
+  .txn-row > div:nth-of-type(1) > p:last-child {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+
+  .txn-row-end {
+    grid-column: 3;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+  }
+}
+
 .dashboard-content .txn-row form button {
   min-height: 0;
   padding: 0;
   font-size: 0.7rem;
 }
 
-.txn-row form button {
+.txn-row .txn-row-action {
   opacity: 0;
   transition: opacity 0.12s ease;
 }
 
-.txn-row:hover form button,
-.txn-row form button:focus-visible {
+.txn-row:hover .txn-row-action,
+.txn-row:focus-within .txn-row-action,
+.txn-row-action:focus-visible {
   opacity: 1;
 }
 
 @media (hover: none) {
-  .txn-row form button {
+  .txn-row .txn-row-action {
     opacity: 1;
   }
+}
+
+.txn-row-editing {
+  align-items: stretch;
+  background: var(--surface-inset);
+}
+
+.txn-edit {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.txn-edit-modes {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+}
+
+.txn-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.txn-edit-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* The row rules below also strip padding from form buttons, so the submit button spells its box out. */
+.dashboard-content .txn-edit .txn-submit {
+  min-height: 38px;
+  padding-left: 0.9rem;
+  padding-right: 0.9rem;
+  border-radius: 0.625rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.dashboard-content .txn-edit-cancel {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.txn-edit-cancel {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.txn-edit-cancel:hover {
+  text-decoration: underline;
 }
 
 @media (max-width: 640px) {

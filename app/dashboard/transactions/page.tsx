@@ -13,11 +13,10 @@ import { listPendingTransactions } from "@/lib/queries/email-import";
 import { toDateKey } from "@/lib/email/template";
 import { ReviewInbox } from "@/components/email-import/review-inbox";
 import { countEmailsWaitingForAi } from "@/lib/email/ai-catchup";
-import { deleteTransaction, setExpensePaid } from "@/lib/actions/transactions";
 import { TransactionForm } from "@/components/forms/transaction-form";
+import { TransactionRow as TransactionListRow } from "@/components/transaction-row";
 import { DepoList } from "@/components/depo-list";
 import { DepoBadge } from "@/components/depo-icon";
-import { DeleteButton } from "@/components/delete-button";
 import { FocalPanel } from "@/components/focal-panel";
 import { PageHero } from "@/components/page-hero";
 import { Money } from "@/components/money";
@@ -89,17 +88,6 @@ export default async function TransactionsPage({
   const groups = groupByDay(rows);
 
   const total = depos.reduce((sum, d) => sum + d.balance, 0);
-
-  const depoChip = (id: string | null) => {
-    const depo = id ? lookup.get(id) : undefined;
-    if (!depo) return <span className="txn-chip txn-chip-empty">No depo</span>;
-    return (
-      <span className="txn-chip" style={{ "--depo-color": depo.color } as React.CSSProperties}>
-        <span className="txn-chip-dot" />
-        <span className="truncate">{depo.name}</span>
-      </span>
-    );
-  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -199,49 +187,15 @@ export default async function TransactionsPage({
                   <p className="txn-day">{formatDay(group.date)}</p>
                   <ul>
                     {group.rows.map((row) => (
-                      <li key={`${row.type}-${row.id}`} className="txn-row">
-                        <span className={`txn-type txn-type-${row.type}`} aria-hidden="true">
-                          {row.type === "income" ? "↓" : row.type === "expense" ? "↑" : "⇄"}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`text-sm font-semibold text-[color:var(--foreground)] ${row.type === "transfer" ? "" : "truncate"}`}
-                          >
-                            {row.type === "transfer" ? (
-                              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                {depoChip(row.depoId)} <span className="text-[color:var(--muted-soft)]">→</span> {depoChip(row.toDepoId)}
-                              </span>
-                            ) : (
-                              row.title
-                            )}
-                          </p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[color:var(--muted)]">
-                            {row.type !== "transfer" && depoChip(row.depoId)}
-                            {row.description && <span className="truncate">{row.description}</span>}
-                            {row.type === "income" && row.appliedMonth && (
-                              <span className="text-[color:var(--muted-soft)]">for {row.appliedMonth}</span>
-                            )}
-                            {row.type === "expense" && !row.paid && <span className="txn-unpaid">Unpaid</span>}
-                            {row.fee > 0 && (
-                              <span className="txn-fee">+{formatCurrency(row.fee, user.currency)} fee</span>
-                            )}
-                          </p>
-                        </div>
-                        <div className="txn-row-end">
-                          <span className={`txn-amount-value txn-amount-${row.type}`}>
-                            {row.type === "income" ? "+" : row.type === "expense" ? "−" : ""}
-                            {formatCurrency(row.amount, user.currency)}
-                          </span>
-                          {row.type === "expense" && (
-                            <form action={setExpensePaid.bind(null, row.id, !row.paid)}>
-                              <button type="submit" className="text-xs font-medium text-[color:var(--muted)] hover:underline">
-                                {row.paid ? "Mark unpaid" : "Mark paid"}
-                              </button>
-                            </form>
-                          )}
-                          <DeleteButton action={deleteTransaction.bind(null, row.type, row.id)} />
-                        </div>
-                      </li>
+                      <TransactionListRow
+                        key={`${row.type}-${row.id}`}
+                        row={row}
+                        lookup={lookup}
+                        depos={depos.map(({ id, name, color, icon }) => ({ id, name, color, icon }))}
+                        categories={categories}
+                        sources={sources}
+                        currency={user.currency}
+                      />
                     ))}
                   </ul>
                 </li>

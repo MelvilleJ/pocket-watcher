@@ -133,6 +133,113 @@ export async function createTransaction(_state: FormState, formData: FormData): 
   revalidateMoneyPages();
 }
 
+export async function updateTransaction(id: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const type = String(formData.get("type") ?? "");
+  const fields = Object.fromEntries(formData);
+  const description = typeof fields.description === "string" ? fields.description.trim() : "";
+
+  switch (type) {
+    case "income": {
+      const parsed = IncomeSchema.safeParse(fields);
+      if (!parsed.success) return invalid(parsed.error);
+      if (!(await ownsDepos(user.id, [parsed.data.depoId]))) return { error: "Depo not found." };
+      const scope = and(eq(income.id, id), eq(income.userId, user.id), isNull(income.deletedAt));
+      const [existing] = await db.select().from(income).where(scope).limit(1);
+      if (!existing) return { error: "Transaction not found." };
+      const source = await resolveIncomeSource(user.id, parsed.data.sourceName);
+      if (source.created) await syncBudgetLinesForUser(user.id);
+
+      const [row] = await db
+        .update(income)
+        .set({
+          date: parseLocalDate(parsed.data.date),
+          appliedMonth: parsed.data.appliedMonth,
+          sourceId: source.id,
+          sourceName: source.name,
+          depoId: parsed.data.depoId,
+          description: description || null,
+          amount: parsed.data.amount.toFixed(2),
+          updatedAt: new Date(),
+        })
+        .where(scope)
+        .returning();
+      await recordAudit({ userId: user.id, entityType: "income", entityId: id, action: "update", before: existing, after: row });
+      if (row.description) {
+        await learnMerchant(user.id, "income", { originalDescription: null, description: row.description, categoryName: source.name });
+      }
+      break;
+    }
+    case "expense": {
+      const parsed = ExpenseSchema.safeParse(fields);
+      if (!parsed.success) return invalid(parsed.error);
+      if (!(await ownsDepos(user.id, [parsed.data.depoId]))) return { error: "Depo not found." };
+      const scope = and(eq(expenses.id, id), eq(expenses.userId, user.id), isNull(expenses.deletedAt));
+      const [existing] = await db.select().from(expenses).where(scope).limit(1);
+      if (!existing) return { error: "Transaction not found." };
+      const category = await resolveExpenseCategory(user.id, parsed.data.categoryName);
+      if (category.created) await syncBudgetLinesForUser(user.id);
+
+      const [row] = await db
+        .update(expenses)
+        .set({
+          date: parseLocalDate(parsed.data.date),
+          categoryId: category.id,
+          categoryName: category.name,
+          depoId: parsed.data.depoId,
+          description: description || null,
+          amount: parsed.data.amount.toFixed(2),
+          paid: formData.get("paid") === "true",
+          updatedAt: new Date(),
+        })
+        .where(scope)
+        .returning();
+      await recordAudit({ userId: user.id, entityType: "expense", entityId: id, action: "update", before: existing, after: row });
+      if (row.description) {
+        await learnMerchant(user.id, "expense", { originalDescription: null, description: row.description, categoryName: category.name });
+      }
+      break;
+    }
+    case "transfer": {
+      const parsed = TransferSchema.safeParse(fields);
+      if (!parsed.success) return invalid(parsed.error);
+      if (!(await ownsDepos(user.id, [parsed.data.fromDepoId, parsed.data.toDepoId]))) {
+        return { error: "Depo not found." };
+      }
+      const scope = and(eq(depoTransfers.id, id), eq(depoTransfers.userId, user.id), isNull(depoTransfers.deletedAt));
+      const [existing] = await db.select().from(depoTransfers).where(scope).limit(1);
+      if (!existing) return { error: "Transaction not found." };
+
+      const [row] = await db
+        .update(depoTransfers)
+        .set({
+          fromDepoId: parsed.data.fromDepoId,
+          toDepoId: parsed.data.toDepoId,
+          date: parseLocalDate(parsed.data.date),
+          amount: parsed.data.amount.toFixed(2),
+          fee: parsed.data.fee.toFixed(2),
+          description: description || null,
+          updatedAt: new Date(),
+        })
+        .where(scope)
+        .returning();
+      await recordAudit({
+        userId: user.id,
+        entityType: "depo_transfer",
+        entityId: id,
+        action: "update",
+        before: existing,
+        after: row,
+      });
+      break;
+    }
+    default:
+      return { error: "Choose income, expense, or transfer." };
+  }
+
+  revalidateMoneyPages();
+}
+
 export async function setExpensePaid(id: string, paid: boolean) {
   const user = await requireUser();
   const scope = and(eq(expenses.id, id), eq(expenses.userId, user.id), isNull(expenses.deletedAt));
