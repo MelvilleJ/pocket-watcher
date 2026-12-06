@@ -4,7 +4,7 @@ import { listDepos } from "@/lib/queries/depos";
 import { getExpenseCategories, getIncomeSources } from "@/lib/queries/lists";
 import {
   getAiSettingsSummary,
-  getMailboxSummary,
+  listMailboxes,
   listCards,
   listEmailTemplates,
   listUnreadEmails,
@@ -17,9 +17,9 @@ import { sectionClass } from "@/components/email-import/ui";
 
 export default async function EmailImportPage() {
   const user = await requireUser();
-  const [ai, mailbox, templates, unread, depos, categories, sources, cards] = await Promise.all([
+  const [ai, mailboxes, templates, unread, depos, categories, sources, cards] = await Promise.all([
     getAiSettingsSummary(user.id),
-    getMailboxSummary(user.id),
+    listMailboxes(user.id),
     listEmailTemplates(user.id),
     listUnreadEmails(user.id),
     listDepos(user.id),
@@ -46,8 +46,7 @@ export default async function EmailImportPage() {
       )}
 
       <MailboxSection
-        key={mailbox ? `${mailbox.email}-${mailbox.folder}-${mailbox.extraSenders}` : "none"}
-        mailbox={mailbox && { ...mailbox, lastCheckedAt: mailbox.lastCheckedAt?.toISOString() ?? null }}
+        mailboxes={mailboxes.map((m) => ({ ...m, lastCheckedAt: m.lastCheckedAt?.toISOString() ?? null }))}
         templateSenders={templateSenders}
       />
 

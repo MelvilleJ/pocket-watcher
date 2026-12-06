@@ -18,9 +18,10 @@ export async function getAiSettingsSummary(userId: string) {
   return row ?? null;
 }
 
-export async function getMailboxSummary(userId: string) {
-  const [row] = await db
+export async function listMailboxes(userId: string) {
+  return db
     .select({
+      id: mailboxConnections.id,
       email: mailboxConnections.email,
       host: mailboxConnections.host,
       port: mailboxConnections.port,
@@ -31,8 +32,7 @@ export async function getMailboxSummary(userId: string) {
     })
     .from(mailboxConnections)
     .where(eq(mailboxConnections.userId, userId))
-    .limit(1);
-  return row ?? null;
+    .orderBy(mailboxConnections.email);
 }
 
 export async function listPendingTransactions(userId: string) {

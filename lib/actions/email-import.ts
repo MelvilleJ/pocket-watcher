@@ -298,6 +298,7 @@ export async function retryInboundEmails(ids: string[]): Promise<ActionResult> {
 }
 
 const MailboxSchema = z.object({
+  id: z.string().trim().max(100).optional(),
   email: z.email({ error: "Enter a valid email address." }).trim().toLowerCase(),
   password: z.string().max(200).optional(),
   host: z.string().trim().max(200).optional(),
@@ -312,6 +313,7 @@ export async function saveMailbox(_state: ActionResult, formData: FormData): Pro
   const parsed = MailboxSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
   const { email, folder } = parsed.data;
+  const id = parsed.data.id || null;
 
   const preset = presetForEmail(email);
   if (preset?.unsupported) return { error: preset.unsupported };
@@ -319,11 +321,17 @@ export async function saveMailbox(_state: ActionResult, formData: FormData): Pro
   const port = preset?.port ?? parsed.data.port ?? 993;
   if (!host) return { error: "Enter your mail server's IMAP address." };
 
-  const [existing] = await db.select().from(mailboxConnections).where(eq(mailboxConnections.userId, user.id)).limit(1);
+  const all = await db.select().from(mailboxConnections).where(eq(mailboxConnections.userId, user.id));
+  const existing = id ? all.find((r) => r.id === id) : all.find((r) => r.email === email);
+  if (id && !existing) return { error: "That mailbox connection no longer exists." };
+  if (all.some((r) => r.email === email && r.id !== existing?.id)) {
+    return { error: "That mailbox is already connected." };
+  }
+
   // App passwords are often shown with spaces (e.g. "abcd efgh ijkl mnop") but sent without them.
   let password = parsed.data.password?.replace(/\s+/g, "") ?? "";
   if (!password) {
-    if (!existing || existing.email !== email) return { error: "Enter the app password for this mailbox." };
+    if (!existing) return { error: "Enter the app password for this mailbox." };
     try {
       password = decryptSecret(existing.encryptedPassword);
     } catch {
@@ -347,11 +355,16 @@ export async function saveMailbox(_state: ActionResult, formData: FormData): Pro
     lastError: null,
     updatedAt: new Date(),
   };
-  const [row] = await db
-    .insert(mailboxConnections)
-    .values({ userId: user.id, ...values })
-    .onConflictDoUpdate({ target: mailboxConnections.userId, set: values })
-    .returning({ id: mailboxConnections.id });
+  const [row] = existing
+    ? await db
+        .update(mailboxConnections)
+        .set(values)
+        .where(and(eq(mailboxConnections.id, existing.id), eq(mailboxConnections.userId, user.id)))
+        .returning({ id: mailboxConnections.id })
+    : await db
+        .insert(mailboxConnections)
+        .values({ userId: user.id, ...values })
+        .returning({ id: mailboxConnections.id });
 
   const summary = (c: { email: string; host: string; folder: string }) => ({ email: c.email, host: c.host, folder: c.folder });
   await recordAudit({
@@ -364,18 +377,25 @@ export async function saveMailbox(_state: ActionResult, formData: FormData): Pro
   });
 
   after(async () => {
-    await syncMailbox(user.id);
+    await syncMailbox(row.id);
     revalidateImportPages();
     revalidateMoneyPages();
   });
 
   revalidateImportPages();
-  return { ok: "Connected. Checking for bank emails now; refresh in a minute to see them." };
+  return {
+    ok: existing
+      ? "Saved. Checking for bank emails now."
+      : "Connected. Checking for bank emails now; refresh in a minute to see them.",
+  };
 }
 
-export async function disconnectMailbox() {
+export async function disconnectMailbox(id: string) {
   const user = await requireUser();
-  const [existing] = await db.delete(mailboxConnections).where(eq(mailboxConnections.userId, user.id)).returning();
+  const [existing] = await db
+    .delete(mailboxConnections)
+    .where(and(eq(mailboxConnections.id, id), eq(mailboxConnections.userId, user.id)))
+    .returning();
   if (!existing) return;
   await recordAudit({
     userId: user.id,
@@ -387,17 +407,46 @@ export async function disconnectMailbox() {
   revalidateImportPages();
 }
 
-export async function checkMailboxNow(): Promise<ActionResult> {
+export async function checkMailboxNow(
+  _state: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
   const user = await requireUser();
-  const result = await syncMailbox(user.id);
+  const mailboxId = String(formData.get("mailboxId") ?? "") || null;
+  const rows = await db
+    .select({ id: mailboxConnections.id })
+    .from(mailboxConnections)
+    .where(mailboxId
+      ? and(eq(mailboxConnections.id, mailboxId), eq(mailboxConnections.userId, user.id))
+      : eq(mailboxConnections.userId, user.id));
+  if (rows.length === 0) return { error: "No mailbox is connected." };
+
+  let found = 0;
+  let added = 0;
+  let autoAdded = 0;
+  const errors: string[] = [];
+  for (const row of rows) {
+    const result = await syncMailbox(row.id);
+    if (result.ok) {
+      found += result.found;
+      added += result.added;
+      autoAdded += result.autoAdded;
+    } else {
+      errors.push(result.error);
+    }
+  }
+
   await runAiCatchUp(user.id).catch(() => {});
   revalidateImportPages();
-  if (!result.ok) return { error: result.error };
+  if (found === 0 && added === 0) {
+    if (errors.length > 0) return { error: errors[0] };
+    return { ok: "No new bank emails." };
+  }
   revalidateMoneyPages();
-  if (result.found === 0) return { ok: "No new bank emails." };
-  const parts = [`Found ${result.found} new email${result.found === 1 ? "" : "s"}`];
-  if (result.added > 0) parts.push(`${result.added} transaction${result.added === 1 ? "" : "s"} read`);
-  if (result.autoAdded > 0) parts.push(`${result.autoAdded} added automatically`);
+  const parts = [`Found ${found} new email${found === 1 ? "" : "s"}`];
+  if (added > 0) parts.push(`${added} transaction${added === 1 ? "" : "s"} read`);
+  if (autoAdded > 0) parts.push(`${autoAdded} added automatically`);
+  if (errors.length > 0) parts.push(`but ${errors.length} mailbox${errors.length === 1 ? "" : "es"} failed`);
   return { ok: `${parts.join(", ")}.` };
 }
 

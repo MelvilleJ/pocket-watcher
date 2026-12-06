@@ -447,7 +447,10 @@ export const mailboxConnections = pgTable("mailbox_connections", {
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("mailbox_connections_user_idx").on(t.userId)]);
+}, (t) => [
+  index("mailbox_connections_user_idx").on(t.userId),
+  uniqueIndex("mailbox_connections_user_email_idx").on(t.userId, t.email),
+]);
 
 export const emailTemplates = pgTable("email_templates", {
   id: uuid("id").defaultRandom().primaryKey(),

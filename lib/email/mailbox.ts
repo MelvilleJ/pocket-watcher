@@ -66,19 +66,20 @@ export type SyncResult = { ok: true; found: number; added: number; autoAdded: nu
 
 const running = new Set<string>();
 
-export async function syncMailbox(userId: string): Promise<SyncResult> {
-  if (running.has(userId)) return { ok: false, error: "A check is already running." };
-  running.add(userId);
+export async function syncMailbox(connectionId: string): Promise<SyncResult> {
+  if (running.has(connectionId)) return { ok: false, error: "A check is already running." };
+  running.add(connectionId);
   try {
-    return await runSync(userId);
+    return await runSync(connectionId);
   } finally {
-    running.delete(userId);
+    running.delete(connectionId);
   }
 }
 
-async function runSync(userId: string): Promise<SyncResult> {
-  const [conn] = await db.select().from(mailboxConnections).where(eq(mailboxConnections.userId, userId)).limit(1);
+async function runSync(connectionId: string): Promise<SyncResult> {
+  const [conn] = await db.select().from(mailboxConnections).where(eq(mailboxConnections.id, connectionId)).limit(1);
   if (!conn) return { ok: false, error: "No mailbox is connected." };
+  const userId = conn.userId;
 
   const record = (values: Partial<typeof mailboxConnections.$inferInsert>) =>
     db
@@ -168,8 +169,8 @@ async function runSync(userId: string): Promise<SyncResult> {
 }
 
 export async function syncAllMailboxes() {
-  const rows = await db.select({ userId: mailboxConnections.userId }).from(mailboxConnections);
+  const rows = await db.select({ id: mailboxConnections.id }).from(mailboxConnections);
   for (const row of rows) {
-    await syncMailbox(row.userId).catch(() => {});
+    await syncMailbox(row.id).catch(() => {});
   }
 }
