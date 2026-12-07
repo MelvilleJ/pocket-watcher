@@ -177,7 +177,7 @@ export function EmailImportWorkspace({
                   <p className="text-sm font-medium">{t.name}</p>
                   <p className={`${hintClass} truncate`}>
                     {t.outcome === "declined" ? "Declined: card fee" : t.kind === "expense" ? "Money out" : "Money in"} · from{" "}
-                    {t.senderPattern}
+                    {t.senderPattern.split("\n").join(", ")}
                     {t.subjectPattern ? ` · subject "${t.subjectPattern}"` : ""}
                     {t.mustContain.trim() ? ` · contains ${t.mustContain.split("\n").filter(Boolean).map((p) => `"${p}"`).join(" + ")}` : ""} · read{" "}
                     {t.matchCount}

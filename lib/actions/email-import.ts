@@ -179,7 +179,11 @@ const TemplateSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1, { error: "Name is required." }).max(120),
   kind: z.enum(["expense", "income"]),
-  senderPattern: z.string().trim().min(3, { error: "Sender match must be at least 3 characters." }).max(200),
+  senderPattern: z
+    .string()
+    .max(2000)
+    .transform((value) => parseSenderList(value).join("\n"))
+    .refine((value) => value.length > 0, { error: "Add at least one sender, 3 characters or longer." }),
   subjectPattern: z.string().trim().max(200).nullable(),
   outcome: z.enum(["transaction", "declined"]),
   mustContain: z.array(z.string().trim().max(100)).max(5),

@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { format, isValid, parse } from "date-fns";
+import { parseSenderList } from "@/lib/email/mailbox-presets";
 
 const pattern = z.string().trim().max(300, { error: "Patterns must be 300 characters or fewer." });
 
@@ -158,7 +159,8 @@ function includesInsensitive(haystack: string, needle: string) {
 export type MatchableTemplate = { senderPattern: string; subjectPattern: string | null; mustContain: string };
 
 export function templateMatches(template: MatchableTemplate, email: { fromAddress: string; subject: string; text: string }) {
-  if (!template.senderPattern.trim() || !includesInsensitive(email.fromAddress, template.senderPattern)) return false;
+  const senders = parseSenderList(template.senderPattern);
+  if (!senders.some((sender) => includesInsensitive(email.fromAddress, sender))) return false;
   if (template.subjectPattern?.trim() && !includesInsensitive(email.subject, template.subjectPattern)) return false;
   return parsePhraseList(template.mustContain).every((phrase) => includesInsensitive(email.text, phrase));
 }

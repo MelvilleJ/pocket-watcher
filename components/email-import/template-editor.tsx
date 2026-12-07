@@ -261,10 +261,16 @@ export function TemplateEditor({
         <div className="grid content-start gap-4">
           <h3 className={labelClass}>Which emails this applies to</h3>
           <label className="flex flex-col gap-1">
-            <span className={hintClass}>From an address containing</span>
-            <input value={draft.senderPattern} onChange={(e) => set("senderPattern", e.target.value)} placeholder="@mybank.com" className={inputClass} />
+            <span className={hintClass}>From an address containing (one per line)</span>
+            <textarea
+              value={draft.senderPattern}
+              onChange={(e) => set("senderPattern", e.target.value)}
+              rows={2}
+              placeholder={"alerts@mybank.com\n@mybank.co.tt"}
+              className={inputClass}
+            />
             {hasSample && draft.senderPattern.trim() && (
-              <MatchNote ok={senderOk}>{senderOk ? "Matches the sample" : "Doesn't match the sample's sender"}</MatchNote>
+              <MatchNote ok={senderOk}>{senderOk ? "Matches the sample" : "None match the sample's sender"}</MatchNote>
             )}
           </label>
           <label className="flex flex-col gap-1">
