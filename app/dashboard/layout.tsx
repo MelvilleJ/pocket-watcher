@@ -4,9 +4,17 @@ import { DashboardNav } from "@/components/dashboard-nav";
 import { MotionButton, PageTransition } from "@/components/motion-ui";
 import { ServiceWorkerRegistrar } from "@/components/service-worker";
 import { AppLock } from "@/components/app-lock";
+import { QuickAdd } from "@/components/quick-add";
+import { listDepos } from "@/lib/queries/depos";
+import { getExpenseCategories, getIncomeSources } from "@/lib/queries/lists";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const [depos, categories, sources] = await Promise.all([
+    listDepos(user.id),
+    getExpenseCategories(user.id),
+    getIncomeSources(user.id),
+  ]);
 
   return (
     <div className="dashboard-shell relative min-h-screen flex-1 overflow-x-hidden">
@@ -25,6 +33,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <ServiceWorkerRegistrar />
       <AppLock />
       <PageTransition>{children}</PageTransition>
+      <QuickAdd
+        depos={depos.map(({ id, name, color, icon }) => ({ id, name, color, icon }))}
+        categories={categories}
+        sources={sources}
+      />
     </div>
   );
 }

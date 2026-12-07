@@ -68,11 +68,13 @@ export function TransactionForm({
   categories,
   sources,
   defaultDepoId,
+  onSaved,
 }: {
   depos: DepoOption[];
   categories: { id: string; name: string }[];
   sources: { id: string; name: string }[];
   defaultDepoId?: string;
+  onSaved?: () => void;
 }) {
   const [entryKey, setEntryKey] = useState(0);
   const [amount, setAmount] = useState("");
@@ -90,6 +92,7 @@ export function TransactionForm({
         setDescription("");
         setAppliedCategory(null);
         setSuggestion(null);
+        onSaved?.();
       }
       return result;
     },

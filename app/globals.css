@@ -445,6 +445,76 @@ option {
   box-shadow: 0 -12px 32px rgb(0 0 0 / 0.12);
 }
 
+.quick-add-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(56px + env(safe-area-inset-bottom) + 1rem);
+  z-index: 30;
+  display: flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--primary);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 35%, transparent);
+  transition: transform 0.15s ease;
+}
+
+.quick-add-fab:active {
+  transform: scale(0.94);
+}
+
+.quick-add-fab svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.quick-add-sheet {
+  width: 100%;
+  max-width: 36rem;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 1.1rem 1.1rem 0 0;
+  color: var(--foreground);
+  background: var(--surface);
+  box-shadow: 0 -12px 32px rgb(0 0 0 / 0.12);
+}
+
+.quick-add-sheet::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.quick-add-body {
+  padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+.quick-add-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.quick-add-close {
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.quick-add-close svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
 .mobile-sheet-link {
   display: flex;
   min-height: 48px;
