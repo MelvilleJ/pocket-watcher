@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/dal";
 import { lockBudget, unlockBudget } from "@/lib/actions/budgets";
-import { getBudgetView } from "@/lib/budgets";
+import { getBudgetView, listBudgetTemplates } from "@/lib/budgets";
+import { BudgetTemplates } from "@/components/budget-templates";
 import { BudgetSection } from "@/components/budget-section";
 import { BudgetLineRow } from "@/components/forms/budget-line-row";
 import { SubscriptionBudgetLineRow } from "@/components/forms/subscription-budget-line-row";
@@ -38,7 +39,7 @@ export default async function BudgetPage({
   const nextPeriod = new Date(year, monthIndex + 1, 1);
   const periodHref = (date: Date) => `/dashboard/budget?year=${date.getFullYear()}&month=${date.getMonth()}`;
 
-  const view = await getBudgetView(user.id, year, monthIndex);
+  const [view, templates] = await Promise.all([getBudgetView(user.id, year, monthIndex), listBudgetTemplates(user.id)]);
   if (!view) return null;
 
   const { budget, totals } = view;
@@ -90,6 +91,8 @@ export default async function BudgetPage({
         }
       />
 
+      <BudgetTemplates budgetId={budget.id} isLocked={isLocked} templates={templates} />
+
       <section className="stat-grid grid">
         <StatTile
           label="Planned income"
@@ -121,7 +124,7 @@ export default async function BudgetPage({
       <BudgetSection title="Income" labelHeading="Source">
         {incomeLines.map((l) => (
           <BudgetLineRow
-            key={l.id}
+            key={`${l.id}:${budget.revision}`}
             lineId={l.id}
             label={l.label}
             plannedAmount={l.plannedAmount}
@@ -140,7 +143,7 @@ export default async function BudgetPage({
       >
         {expenseLines.map((l) => (
           <BudgetLineRow
-            key={l.id}
+            key={`${l.id}:${budget.revision}`}
             lineId={l.id}
             label={l.label}
             plannedAmount={l.plannedAmount}
@@ -164,7 +167,7 @@ export default async function BudgetPage({
       >
         {subscriptionLines.map((l) => (
           <SubscriptionBudgetLineRow
-            key={l.id}
+            key={`${l.id}:${budget.revision}`}
             lineId={l.id}
             label={l.label}
             monthlyCost={l.monthlyCost ?? l.plannedAmount}
@@ -185,7 +188,7 @@ export default async function BudgetPage({
       >
         {debtLines.map((l) => (
           <BudgetLineRow
-            key={l.id}
+            key={`${l.id}:${budget.revision}`}
             lineId={l.id}
             label={l.label}
             plannedAmount={l.plannedAmount}
@@ -206,7 +209,7 @@ export default async function BudgetPage({
       >
         {goalLines.map((line) => (
           <BudgetLineRow
-            key={line.id}
+            key={`${line.id}:${budget.revision}`}
             lineId={line.id}
             label={line.label}
             plannedAmount={line.plannedAmount}

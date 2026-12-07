@@ -305,6 +305,18 @@ export const budgetLines = pgTable("budget_lines", {
   uniqueIndex("budget_lines_budget_kind_label_idx").on(t.budgetId, t.kind, t.label),
 ]);
 
+export type BudgetTemplateLine = { kind: (typeof budgetLineKindEnum.enumValues)[number]; label: string; plannedAmount: string };
+
+export const budgetTemplates = pgTable("budget_templates", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  // Lines are matched to a month by kind and label, the same key budget_lines are unique on.
+  lines: jsonb("lines").$type<BudgetTemplateLine[]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("budget_templates_user_name_idx").on(t.userId, t.name)]);
+
 export const budgetsRelations = relations(budgets, ({ many }) => ({
   lines: many(budgetLines),
 }));

@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { budgetLines, budgets } from "@/lib/db/schema";
+import { budgetLines, budgets, budgetTemplates } from "@/lib/db/schema";
 import { recordAudit } from "@/lib/audit";
 import { getExpenseCategories, getIncomeSources } from "@/lib/queries/lists";
 import { getDebtsWithBalances } from "@/lib/queries/debts";
@@ -143,6 +143,115 @@ export async function setBudgetLocked(userId: string, budgetId: string, locked: 
   return true;
 }
 
+async function getDraftBudget(userId: string, budgetId: string) {
+  const [budget] = await db
+    .select()
+    .from(budgets)
+    .where(and(eq(budgets.id, budgetId), eq(budgets.userId, userId), eq(budgets.status, "draft")))
+    .limit(1);
+  return budget ?? null;
+}
+
+export async function listBudgetTemplates(userId: string) {
+  return db
+    .select({ id: budgetTemplates.id, name: budgetTemplates.name })
+    .from(budgetTemplates)
+    .where(eq(budgetTemplates.userId, userId))
+    .orderBy(asc(budgetTemplates.name));
+}
+
+// Saving under an existing name replaces that template, so a template can be updated from any month.
+export async function saveBudgetAsTemplate(userId: string, budgetId: string, name: string) {
+  const [budget] = await db
+    .select({ id: budgets.id })
+    .from(budgets)
+    .where(and(eq(budgets.id, budgetId), eq(budgets.userId, userId)))
+    .limit(1);
+  if (!budget) return false;
+
+  const lines = await db
+    .select({ kind: budgetLines.kind, label: budgetLines.label, plannedAmount: budgetLines.plannedAmount })
+    .from(budgetLines)
+    .where(eq(budgetLines.budgetId, budget.id));
+
+  const [row] = await db
+    .insert(budgetTemplates)
+    .values({ userId, name, lines })
+    .onConflictDoUpdate({
+      target: [budgetTemplates.userId, budgetTemplates.name],
+      set: { lines, updatedAt: new Date() },
+    })
+    .returning();
+  await recordAudit({ userId, entityType: "budget_template", entityId: row.id, action: "create", after: row });
+  return true;
+}
+
+export async function applyBudgetTemplate(userId: string, budgetId: string, templateId: string) {
+  const budget = await getDraftBudget(userId, budgetId);
+  if (!budget) return false;
+  const [template] = await db
+    .select()
+    .from(budgetTemplates)
+    .where(and(eq(budgetTemplates.id, templateId), eq(budgetTemplates.userId, userId)))
+    .limit(1);
+  if (!template) return false;
+
+  // A subscription's price may have changed since the template was saved, so only whether it was paid carries over.
+  const subscriptions = await listSubscriptions(userId);
+  const monthlyCost = new Map(subscriptions.map((sub) => [sub.name, calcMonthlyCost(sub.billingCycle, Number(sub.billedAmount))]));
+  const amountFor = (line: (typeof template.lines)[number]) =>
+    line.kind === "subscription" && Number(line.plannedAmount) > 0
+      ? (monthlyCost.get(line.label) ?? Number(line.plannedAmount)).toFixed(2)
+      : line.plannedAmount;
+
+  const before = await db.select().from(budgetLines).where(eq(budgetLines.budgetId, budget.id));
+  const existing = new Set(before.map((l) => `${l.kind}:${l.label}`));
+  const now = new Date();
+
+  await db.transaction(async (tx) => {
+    for (const line of template.lines) {
+      if (!existing.has(`${line.kind}:${line.label}`)) continue;
+      await tx
+        .update(budgetLines)
+        .set({ plannedAmount: amountFor(line), updatedAt: now })
+        .where(and(eq(budgetLines.budgetId, budget.id), eq(budgetLines.kind, line.kind), eq(budgetLines.label, line.label)));
+    }
+    await tx.update(budgets).set({ updatedAt: now }).where(eq(budgets.id, budget.id));
+  });
+
+  await recordAudit({
+    userId,
+    entityType: "budget",
+    entityId: budget.id,
+    action: "update",
+    before: { lines: before },
+    after: { appliedTemplate: template.name },
+  });
+  return true;
+}
+
+export async function clearBudgetPlan(userId: string, budgetId: string) {
+  const budget = await getDraftBudget(userId, budgetId);
+  if (!budget) return false;
+
+  const before = await db.select().from(budgetLines).where(eq(budgetLines.budgetId, budget.id));
+  const now = new Date();
+  await db.update(budgetLines).set({ plannedAmount: "0", updatedAt: now }).where(eq(budgetLines.budgetId, budget.id));
+  await db.update(budgets).set({ updatedAt: now }).where(eq(budgets.id, budget.id));
+  await recordAudit({ userId, entityType: "budget", entityId: budget.id, action: "update", before: { lines: before }, after: { cleared: true } });
+  return true;
+}
+
+export async function deleteBudgetTemplate(userId: string, templateId: string) {
+  const [row] = await db
+    .delete(budgetTemplates)
+    .where(and(eq(budgetTemplates.id, templateId), eq(budgetTemplates.userId, userId)))
+    .returning();
+  if (!row) return false;
+  await recordAudit({ userId, entityType: "budget_template", entityId: row.id, action: "delete", before: row });
+  return true;
+}
+
 export type BudgetViewLine = {
   id: string;
   label: string;
@@ -199,7 +308,7 @@ export async function getBudgetView(userId: string, year: number, monthIndex: nu
   const sumActual = (byLabel: Map<string, number>) => Array.from(byLabel.values()).reduce((s, v) => s + v, 0);
 
   return {
-    budget: { id: budget.id, year, monthIndex, status: budget.status, isLocked },
+    budget: { id: budget.id, year, monthIndex, status: budget.status, isLocked, revision: budget.updatedAt.getTime() },
     lines: { income, expenses, subscriptions: subscriptionLines, debts: debtLines, goals: goalLines },
     totals: {
       plannedIncome: sumPlanned(income),

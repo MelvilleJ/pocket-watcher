@@ -48,12 +48,13 @@ export function BudgetLineRow({
   }
 
   useEffect(() => {
-    const handler = () => {
+    const handler = (event: Event) => {
       if (savingTimer.current) {
         clearTimeout(savingTimer.current);
         savingTimer.current = null;
       }
-      saveNow(value);
+      const saving = saveNow(value);
+      (event as CustomEvent<{ pending?: Promise<void>[] }>).detail?.pending?.push(saving);
     };
     window.addEventListener("budget-save-now", handler as EventListener);
     return () => window.removeEventListener("budget-save-now", handler as EventListener);
