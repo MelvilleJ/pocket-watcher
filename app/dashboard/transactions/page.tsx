@@ -26,6 +26,7 @@ const TYPE_FILTERS: { value?: TransactionType; label: string }[] = [
   { value: "income", label: "In" },
   { value: "expense", label: "Out" },
   { value: "transfer", label: "Transfers" },
+  { value: "debt", label: "Debts" },
 ];
 
 function formatCurrency(value: number, currency: string) {

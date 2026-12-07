@@ -1538,6 +1538,11 @@ option {
   background: color-mix(in srgb, var(--status-critical) 12%, transparent);
 }
 
+.txn-type-debt {
+  color: var(--status-serious);
+  background: color-mix(in srgb, var(--status-serious) 14%, transparent);
+}
+
 .txn-type-transfer {
   color: var(--primary-deep);
   background: color-mix(in srgb, var(--primary) 12%, transparent);
@@ -1591,6 +1596,15 @@ option {
   background: color-mix(in srgb, var(--status-serious) 14%, transparent);
 }
 
+.txn-debt {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 650;
+  color: var(--status-serious);
+  background: color-mix(in srgb, var(--status-serious) 14%, transparent);
+}
+
 .txn-fee-note {
   grid-column: 1 / -1;
   font-size: 0.8rem;
@@ -1614,6 +1628,10 @@ option {
 }
 
 .txn-amount-expense {
+  color: var(--foreground);
+}
+
+.txn-amount-debt {
   color: var(--foreground);
 }
 

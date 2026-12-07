@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lte, or, sql, sum } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { depoTransfers, depos, expenses, income } from "@/lib/db/schema";
+import { debtPayments, debts, depoTransfers, depos, expenses, income } from "@/lib/db/schema";
 
 export type DepoWithBalance = {
   id: string;
@@ -13,7 +13,7 @@ export type DepoWithBalance = {
   balance: number;
 };
 
-export type TransactionType = "income" | "expense" | "transfer";
+export type TransactionType = "income" | "expense" | "transfer" | "debt";
 
 export type TransactionRow = {
   id: string;
@@ -42,7 +42,7 @@ export async function listDepos(userId: string) {
 }
 
 export async function listDeposWithBalances(userId: string): Promise<DepoWithBalance[]> {
-  const [depoRows, incomeTotals, expenseTotals, transfersOut, transfersIn] = await Promise.all([
+  const [depoRows, incomeTotals, expenseTotals, transfersOut, transfersIn, debtTotals] = await Promise.all([
     listDepos(userId),
     db
       .select({ depoId: income.depoId, total: sum(income.amount) })
@@ -74,12 +74,18 @@ export async function listDeposWithBalances(userId: string): Promise<DepoWithBal
       .from(depoTransfers)
       .where(and(eq(depoTransfers.userId, userId), isNull(depoTransfers.deletedAt)))
       .groupBy(depoTransfers.toDepoId),
+    db
+      .select({ depoId: debtPayments.depoId, total: sum(debtPayments.amount) })
+      .from(debtPayments)
+      .where(and(eq(debtPayments.userId, userId), isNull(debtPayments.deletedAt), isNotNull(debtPayments.depoId)))
+      .groupBy(debtPayments.depoId),
   ]);
 
   const incomeMap = totalsByDepo(incomeTotals);
   const expenseMap = totalsByDepo(expenseTotals);
   const outMap = totalsByDepo(transfersOut);
   const inMap = totalsByDepo(transfersIn);
+  const debtMap = totalsByDepo(debtTotals);
 
   return depoRows.map((depo) => {
     const openingBalance = Number(depo.openingBalance);
@@ -95,14 +101,15 @@ export async function listDeposWithBalances(userId: string): Promise<DepoWithBal
         (incomeMap.get(depo.id) ?? 0) -
         (expenseMap.get(depo.id) ?? 0) +
         (inMap.get(depo.id) ?? 0) -
-        (outMap.get(depo.id) ?? 0),
+        (outMap.get(depo.id) ?? 0) -
+        (debtMap.get(depo.id) ?? 0),
     };
   });
 }
 
 // Fees count as money out for the depo that sent the transfer, matching listDeposWithBalances.
 export async function getCashFlowTotals(userId: string, start: Date, end: Date, depoId?: string) {
-  const [[incomeTotal], [expenseTotal], [feeTotal]] = await Promise.all([
+  const [[incomeTotal], [expenseTotal], [feeTotal], [debtTotal]] = await Promise.all([
     db
       .select({ total: sum(income.amount) })
       .from(income)
@@ -140,11 +147,23 @@ export async function getCashFlowTotals(userId: string, start: Date, end: Date, 
           depoId ? eq(depoTransfers.fromDepoId, depoId) : undefined
         )
       ),
+    db
+      .select({ total: sum(debtPayments.amount) })
+      .from(debtPayments)
+      .where(
+        and(
+          eq(debtPayments.userId, userId),
+          isNull(debtPayments.deletedAt),
+          gte(debtPayments.date, start),
+          lte(debtPayments.date, end),
+          depoId ? eq(debtPayments.depoId, depoId) : undefined
+        )
+      ),
   ]);
 
   return {
     moneyIn: Number(incomeTotal?.total ?? 0),
-    moneyOut: Number(expenseTotal?.total ?? 0) + Number(feeTotal?.total ?? 0),
+    moneyOut: Number(expenseTotal?.total ?? 0) + Number(feeTotal?.total ?? 0) + Number(debtTotal?.total ?? 0),
   };
 }
 
@@ -156,7 +175,7 @@ export async function listTransactions(
   const { depoId, type } = filters;
   const wants = (t: TransactionType) => !type || type === t;
 
-  const [incomeRows, expenseRows, transferRows] = await Promise.all([
+  const [incomeRows, expenseRows, transferRows, debtRows] = await Promise.all([
     wants("income")
       ? db
           .select()
@@ -193,6 +212,21 @@ export async function listTransactions(
             )
           )
           .orderBy(desc(depoTransfers.date), desc(depoTransfers.createdAt))
+          .limit(limit)
+      : [],
+    wants("debt")
+      ? db
+          .select({ payment: debtPayments, debtName: debts.name })
+          .from(debtPayments)
+          .innerJoin(debts, eq(debts.id, debtPayments.debtId))
+          .where(
+            and(
+              eq(debtPayments.userId, userId),
+              isNull(debtPayments.deletedAt),
+              depoId ? eq(debtPayments.depoId, depoId) : undefined
+            )
+          )
+          .orderBy(desc(debtPayments.date), desc(debtPayments.createdAt))
           .limit(limit)
       : [],
   ]);
@@ -237,6 +271,20 @@ export async function listTransactions(
       fee: Number(r.fee),
       depoId: r.fromDepoId,
       toDepoId: r.toDepoId,
+      appliedMonth: null,
+      paid: true,
+    })),
+    ...debtRows.map(({ payment: r, debtName }) => ({
+      id: r.id,
+      type: "debt" as const,
+      date: r.date,
+      createdAt: r.createdAt,
+      title: debtName,
+      description: r.description,
+      amount: Number(r.amount),
+      fee: 0,
+      depoId: r.depoId,
+      toDepoId: null,
       appliedMonth: null,
       paid: true,
     })),

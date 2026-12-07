@@ -5,7 +5,7 @@ import type * as z from "zod";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { depoTransfers, depos, expenses, income } from "@/lib/db/schema";
+import { debtPayments, depoTransfers, depos, expenses, income } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/dal";
 import { recordAudit } from "@/lib/audit";
 import { ExpenseSchema, IncomeSchema, TransferSchema, type FormState } from "@/lib/validation/entities";
@@ -19,6 +19,7 @@ function revalidateMoneyPages() {
   revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/budget");
   revalidatePath("/dashboard/calendar");
+  revalidatePath("/dashboard/debts");
   revalidatePath("/dashboard");
 }
 
@@ -257,6 +258,7 @@ const TABLES = {
   income: { table: income, entityType: "income" },
   expense: { table: expenses, entityType: "expense" },
   transfer: { table: depoTransfers, entityType: "depo_transfer" },
+  debt: { table: debtPayments, entityType: "debt_payment" },
 } as const;
 
 export async function deleteTransaction(type: TransactionType, id: string) {

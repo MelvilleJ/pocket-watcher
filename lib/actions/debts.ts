@@ -130,6 +130,7 @@ export async function createDebtPayment(
   });
 
   revalidatePath("/dashboard/debts");
+  revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard");
 }
 
@@ -158,5 +159,6 @@ export async function deleteDebtPayment(id: string) {
   });
 
   revalidatePath("/dashboard/debts");
+  revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard");
 }

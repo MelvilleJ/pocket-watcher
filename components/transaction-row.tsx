@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { deleteTransaction, setExpensePaid } from "@/lib/actions/transactions";
 import type { TransactionRow as Row } from "@/lib/queries/depos";
 import { TransactionEditForm } from "@/components/forms/transaction-edit-form";
@@ -56,7 +57,7 @@ export function TransactionRow({
   return (
     <li className="txn-row">
       <span className={`txn-type txn-type-${row.type}`} aria-hidden="true">
-        {row.type === "income" ? "↓" : row.type === "expense" ? "↑" : "⇄"}
+        {row.type === "income" ? "↓" : row.type === "expense" || row.type === "debt" ? "↑" : "⇄"}
       </span>
       <div className="min-w-0 flex-1">
         <p
@@ -72,6 +73,7 @@ export function TransactionRow({
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[color:var(--muted)]">
           {row.type !== "transfer" && depoChip(row.depoId)}
+          {row.type === "debt" && <span className="txn-debt">Debt payment</span>}
           {row.description && <span className="truncate">{row.description}</span>}
           {row.type === "income" && row.appliedMonth && (
             <span className="text-[color:var(--muted-soft)]">for {row.appliedMonth}</span>
@@ -82,16 +84,25 @@ export function TransactionRow({
       </div>
       <div className="txn-row-end">
         <span className={`txn-amount-value txn-amount-${row.type}`}>
-          {row.type === "income" ? "+" : row.type === "expense" ? "−" : ""}
+          {row.type === "income" ? "+" : row.type === "expense" || row.type === "debt" ? "−" : ""}
           {formatCurrency(row.amount, currency)}
         </span>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="txn-row-action text-xs font-medium text-[color:var(--muted)] hover:underline"
-        >
-          Edit
-        </button>
+        {row.type === "debt" ? (
+          <Link
+            href="/dashboard/debts"
+            className="txn-row-action text-xs font-medium text-[color:var(--muted)] hover:underline"
+          >
+            View debt
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="txn-row-action text-xs font-medium text-[color:var(--muted)] hover:underline"
+          >
+            Edit
+          </button>
+        )}
         {row.type === "expense" && (
           <form action={setExpensePaid.bind(null, row.id, !row.paid)}>
             <button type="submit" className="text-xs font-medium text-[color:var(--muted)] hover:underline">
