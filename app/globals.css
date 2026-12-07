@@ -1287,6 +1287,14 @@ option {
   font-size: 0.85rem;
 }
 
+/* Filter chips are buttons, but they are tabs, not form actions. */
+.dashboard-content .txn-controls button:not(.txn-search-clear):not(.txn-clear) {
+  min-height: 0;
+  padding: 0;
+  font-weight: inherit;
+  font-size: inherit;
+}
+
 .dashboard-content button[class*="border-black"] {
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -1740,8 +1748,102 @@ option {
   color: #fff;
 }
 
+.txn-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.9rem;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.txn-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 13rem;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.txn-search > input {
+  width: 100%;
+  padding-right: 2rem;
+}
+
+.txn-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.txn-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.4rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.txn-search-clear:hover {
+  background: var(--surface-inset);
+  color: var(--foreground);
+}
+
+.txn-pick {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.txn-pick select {
+  max-width: 12rem;
+}
+
+.txn-controls .txn-clear {
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
+}
+
+.txn-group-head {
+  position: static;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.txn-groups > section:first-child .txn-group-head {
+  border-top: 0;
+}
+
+.txn-group-total {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.txn-group-count {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted-soft);
+}
+
 .txn-filters {
   display: inline-flex;
+  flex-shrink: 0;
   gap: 0.2rem;
   padding: 0.2rem;
   border-radius: 0.65rem;
@@ -1970,6 +2072,15 @@ option {
   min-height: 0;
   padding: 0;
   font-size: 0.7rem;
+}
+
+/* Paid/unpaid is a state, not a hidden action, so it stays visible. */
+.txn-row .txn-row-paid button {
+  color: var(--muted);
+}
+
+.txn-row .txn-row-paid:hover button {
+  color: var(--foreground);
 }
 
 .txn-row .txn-row-action {

@@ -28,6 +28,16 @@ export type TransactionRow = {
   toDepoId: string | null;
   appliedMonth: string | null;
   paid: boolean;
+  categoryId: string | null;
+};
+
+export type TransactionFilters = {
+  depoId?: string;
+  type?: TransactionType;
+  categoryId?: string;
+  sourceId?: string;
+  // Matches the title or description, case insensitively.
+  search?: string;
 };
 
 const totalsByDepo = (rows: { depoId: string | null; total: string | null }[]) =>
@@ -169,11 +179,21 @@ export async function getCashFlowTotals(userId: string, start: Date, end: Date, 
 
 export async function listTransactions(
   userId: string,
-  filters: { depoId?: string; type?: TransactionType } = {},
+  filters: TransactionFilters = {},
   limit = 200
 ): Promise<TransactionRow[]> {
-  const { depoId, type } = filters;
+  const { depoId, type, categoryId, sourceId, search } = filters;
   const wants = (t: TransactionType) => !type || type === t;
+  const term = search?.trim();
+  // Each term has to appear somewhere in the row, so "groceries jan" narrows instead of widening.
+  const matches = (needle: unknown) => {
+    if (!term) return undefined;
+    const words = term.split(/\s+/);
+    return sql`(${sql.join(
+      words.map((word) => sql`lower(${needle}) like ${`%${word.toLowerCase()}%`}`),
+      sql` and `
+    )})`;
+  };
 
   const [incomeRows, expenseRows, transferRows, debtRows] = await Promise.all([
     wants("income")
@@ -181,7 +201,14 @@ export async function listTransactions(
           .select()
           .from(income)
           .where(
-            and(eq(income.userId, userId), isNull(income.deletedAt), depoId ? eq(income.depoId, depoId) : undefined)
+            and(
+              eq(income.userId, userId),
+              isNull(income.deletedAt),
+              depoId ? eq(income.depoId, depoId) : undefined,
+              sourceId ? eq(income.sourceId, sourceId) : undefined,
+              matches(income.sourceName),
+              matches(income.description)
+            )
           )
           .orderBy(desc(income.date), desc(income.createdAt))
           .limit(limit)
@@ -194,7 +221,10 @@ export async function listTransactions(
             and(
               eq(expenses.userId, userId),
               isNull(expenses.deletedAt),
-              depoId ? eq(expenses.depoId, depoId) : undefined
+              depoId ? eq(expenses.depoId, depoId) : undefined,
+              categoryId ? eq(expenses.categoryId, categoryId) : undefined,
+              matches(expenses.categoryName),
+              matches(expenses.description)
             )
           )
           .orderBy(desc(expenses.date), desc(expenses.createdAt))
@@ -208,7 +238,8 @@ export async function listTransactions(
             and(
               eq(depoTransfers.userId, userId),
               isNull(depoTransfers.deletedAt),
-              depoId ? or(eq(depoTransfers.fromDepoId, depoId), eq(depoTransfers.toDepoId, depoId)) : undefined
+              depoId ? or(eq(depoTransfers.fromDepoId, depoId), eq(depoTransfers.toDepoId, depoId)) : undefined,
+              matches(depoTransfers.description)
             )
           )
           .orderBy(desc(depoTransfers.date), desc(depoTransfers.createdAt))
@@ -223,7 +254,9 @@ export async function listTransactions(
             and(
               eq(debtPayments.userId, userId),
               isNull(debtPayments.deletedAt),
-              depoId ? eq(debtPayments.depoId, depoId) : undefined
+              depoId ? eq(debtPayments.depoId, depoId) : undefined,
+              matches(debtPayments.description),
+              matches(debts.name)
             )
           )
           .orderBy(desc(debtPayments.date), desc(debtPayments.createdAt))
@@ -245,6 +278,7 @@ export async function listTransactions(
       toDepoId: null,
       appliedMonth: r.appliedMonth,
       paid: true,
+      categoryId: null,
     })),
     ...expenseRows.map((r) => ({
       id: r.id,
@@ -259,6 +293,7 @@ export async function listTransactions(
       toDepoId: null,
       appliedMonth: null,
       paid: r.paid,
+      categoryId: r.categoryId,
     })),
     ...transferRows.map((r) => ({
       id: r.id,
@@ -273,6 +308,7 @@ export async function listTransactions(
       toDepoId: r.toDepoId,
       appliedMonth: null,
       paid: true,
+      categoryId: null,
     })),
     ...debtRows.map(({ payment: r, debtName }) => ({
       id: r.id,
@@ -287,6 +323,7 @@ export async function listTransactions(
       toDepoId: null,
       appliedMonth: null,
       paid: true,
+      categoryId: null,
     })),
   ];
 

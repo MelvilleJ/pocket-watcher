@@ -104,7 +104,7 @@ export function TransactionRow({
           </button>
         )}
         {row.type === "expense" && (
-          <form action={setExpensePaid.bind(null, row.id, !row.paid)}>
+          <form className="txn-row-paid" action={setExpensePaid.bind(null, row.id, !row.paid)}>
             <button type="submit" className="text-xs font-medium text-[color:var(--muted)] hover:underline">
               {row.paid ? "Mark unpaid" : "Mark paid"}
             </button>
