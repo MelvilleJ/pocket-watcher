@@ -67,6 +67,12 @@ export default async function BudgetPage({
               </span>
               <StepLink href={periodHref(nextPeriod)} label="Next month" direction="next" />
             </div>
+            <BudgetTemplates
+              budgetId={budget.id}
+              monthLabel={`${MONTH_NAMES[monthIndex]} ${year}`}
+              isLocked={isLocked}
+              templates={templates.map((t) => ({ ...t, updatedAt: t.updatedAt.toISOString() }))}
+            />
             <SaveAllButton />
             {isLocked ? (
               <form action={unlockBudget.bind(null, budget.id)}>
@@ -90,8 +96,6 @@ export default async function BudgetPage({
           </>
         }
       />
-
-      <BudgetTemplates budgetId={budget.id} isLocked={isLocked} templates={templates} />
 
       <section className="stat-grid grid">
         <StatTile

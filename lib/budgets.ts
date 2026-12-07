@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { budgetLines, budgets, budgetTemplates } from "@/lib/db/schema";
 import { recordAudit } from "@/lib/audit";
@@ -154,7 +154,12 @@ async function getDraftBudget(userId: string, budgetId: string) {
 
 export async function listBudgetTemplates(userId: string) {
   return db
-    .select({ id: budgetTemplates.id, name: budgetTemplates.name })
+    .select({
+      id: budgetTemplates.id,
+      name: budgetTemplates.name,
+      updatedAt: budgetTemplates.updatedAt,
+      lineCount: sql<number>`jsonb_array_length(${budgetTemplates.lines})`.mapWith(Number),
+    })
     .from(budgetTemplates)
     .where(eq(budgetTemplates.userId, userId))
     .orderBy(asc(budgetTemplates.name));

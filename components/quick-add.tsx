@@ -30,16 +30,16 @@ export function QuickAdd({ depos, categories, sources }: Props) {
 
       <dialog
         ref={dialogRef}
-        className="quick-add-sheet"
+        className="app-dialog"
         aria-labelledby="quick-add-title"
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
         }}
       >
-        <div className="dashboard-content quick-add-body">
-          <div className="quick-add-head">
+        <div className="dashboard-content app-dialog-body">
+          <div className="app-dialog-head">
             <h2 id="quick-add-title">Add transaction</h2>
-            <button type="button" className="quick-add-close" onClick={close} aria-label="Close">
+            <button type="button" className="app-dialog-close" onClick={close} aria-label="Close">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
               </svg>
