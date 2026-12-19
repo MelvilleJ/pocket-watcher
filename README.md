@@ -40,6 +40,25 @@ The job is idempotent and backfills anything missed, so a skipped day is caught 
 the next run. With a systemd timer, `Persistent=true` also runs it at boot if the
 machine was off at the scheduled time.
 
+## Monthly report email
+
+Opt-in per user: Settings → Account → Monthly report. Once a month the job emails each person who turned it on a
+summary of the month that just closed, written by their AI model from their own figures (income, money out, net, top
+categories, and how the net compares to the month before). Sending needs `SMTP_PASSWORD` (see the auth emails) and
+an AI model configured in Settings.
+
+Set `CRON_SECRET` in `.env`, then schedule, e.g. on the 1st:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/monthly-reports
+```
+
+Each month is only sent once, and a month with nothing recorded in it is skipped, so a repeated or missed run is
+safe. `?year=2026&month=2` (month 0-11) sends an older month to everyone who is opted in.
+
+The same card has **Send a test now**, which emails you the report for the month that just closed straight away.
+It doesn't count as that month's report, so the scheduled run still goes out.
+
 ## Tech notes
 
 - **Backend:** Next.js 16 App Router, Drizzle ORM, PostgreSQL, Better Auth for sign-in.

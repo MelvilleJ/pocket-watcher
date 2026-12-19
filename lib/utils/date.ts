@@ -7,3 +7,8 @@ export function parseLocalDate(dateStr: string): Date {
   const [year, month, day] = parts;
   return new Date(year, month - 1, day);
 }
+
+export const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];

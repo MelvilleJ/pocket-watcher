@@ -176,6 +176,13 @@
       "when": 1796659827805,
       "tag": "0024_true_the_stranger",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797648924114,
+      "tag": "0025_thankful_rogue",
+      "breakpoints": true
     }
   ]
 }

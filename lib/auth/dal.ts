@@ -23,6 +23,7 @@ export const getCurrentUser = cache(async () => {
       name: users.name,
       currency: users.currency,
       savingsRate: users.savingsRate,
+      monthlyReportEmail: users.monthlyReportEmail,
     })
     .from(users)
     .where(eq(users.id, session.user.id))

@@ -1,20 +1,28 @@
 import { requireUser } from "@/lib/auth/dal";
 import { SettingsForm } from "@/components/forms/settings-form";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { pushSubscriptions } from "@/lib/db/schema";
+import { monthlyReports, pushSubscriptions } from "@/lib/db/schema";
 import { getVapidKeys } from "@/lib/push/keys";
+import { MONTH_NAMES } from "@/lib/utils/date";
 import { NotificationsCard } from "@/components/settings/notifications-card";
+import { MonthlyReportCard } from "@/components/settings/monthly-report-card";
 
 export async function AccountSection() {
   const user = await requireUser();
-  const [{ publicKey }, devices] = await Promise.all([
+  const [{ publicKey }, devices, [lastReport]] = await Promise.all([
     getVapidKeys(),
     db
       .select({ id: pushSubscriptions.id, deviceName: pushSubscriptions.deviceName, endpoint: pushSubscriptions.endpoint })
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.userId, user.id)),
+    db
+      .select({ month: monthlyReports.month, year: monthlyReports.year })
+      .from(monthlyReports)
+      .where(eq(monthlyReports.userId, user.id))
+      .orderBy(desc(monthlyReports.sentAt))
+      .limit(1),
   ]);
 
   return (
@@ -29,6 +37,10 @@ export async function AccountSection() {
         <ThemeToggle />
       </section>
 
+      <MonthlyReportCard
+        enabled={user.monthlyReportEmail}
+        lastReport={lastReport ? `${MONTH_NAMES[lastReport.month]} ${lastReport.year}` : null}
+      />
       <NotificationsCard publicKey={publicKey} devices={devices} />
     </div>
   );

@@ -64,6 +64,8 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   currency: text("currency").notNull().default("TT$"),
   savingsRate: numeric("savings_rate", { precision: 4, scale: 3 }).notNull().default("0.20"),
+  // Off until asked for: the monthly report is an opt-in email.
+  monthlyReportEmail: boolean("monthly_report_email").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("users_email_idx").on(t.email)]);
@@ -442,6 +444,19 @@ export const appSecrets = pgTable("app_secrets", {
   value: text("value").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// One row per report that went out, so the monthly job can't email the same month twice.
+export const monthlyReports = pgTable("monthly_reports", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  // 0-11, the same convention budgets.month and the summary queries use.
+  year: integer("year").notNull(),
+  month: integer("month").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("monthly_reports_user_period_idx").on(t.userId, t.year, t.month),
+  index("monthly_reports_user_idx").on(t.userId),
+]);
 
 export const mailboxConnections = pgTable("mailbox_connections", {
   id: uuid("id").defaultRandom().primaryKey(),
